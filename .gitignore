@@ -8,3 +8,17 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated answers
+**/output.txt
+**/output1.txt
+**/output2.txt
+
+# Uncomment if the puzzle inputs must not be published
+# **/input*.txt
