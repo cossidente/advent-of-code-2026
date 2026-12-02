@@ -5,37 +5,50 @@ from pathlib import Path
 def parse(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
+alphabet = "roygbv"    
+order = {c : idx for idx, c in enumerate(alphabet)}
 
-def calculate_travel(data: str) -> int:
-    order = {
-        "r": 0,
-        "o": 1,
-        "y": 2,
-        "g": 3,
-        "b": 4,
-        "v": 5,
-    }
+def distance(next_c: str, current: str):
+    if order[next_c] > order[current]:
+        return order[next_c] - order[current]
+    else:
+        return len(alphabet) - (order[current] - order[next_c])
 
+def part1(data: str) -> int:
     travel = 0
-    current = 0
+    current = 'r'
 
     for instruction in data:
-        if order[instruction] > current:
-            travel += order[instruction] - current
-        else:
-            travel += 6 - (current - order[instruction])
-
-        current = order[instruction]
+        travel += distance(instruction, current)
+        current = instruction
 
     return travel
 
 
-def part1(data: str) -> int:
-    return calculate_travel(data)
-
-
 def part2(data: str) -> int:
-    return calculate_travel(data)
+    counter = [0] * len(alphabet)
+    n = len(data)
+    current = 'r'
+    travel = 0
+    for instruction in data:
+        counter[order[instruction]] += 1
+
+    while n > 0:
+        dist = -1
+        for a in alphabet:
+            d = distance(a, current)
+            if counter[order[a]] != 0 and d>dist:
+                next_i = a
+                dist = d
+        current = next_i
+        travel += int(dist) + (max(0, counter[order[current]] - 1) * len(alphabet))
+        n -= counter[order[current]]
+        counter[order[current]] = 0
+        
+    return travel
+        
+        
+
 
 
 def main() -> None:
