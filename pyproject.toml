@@ -4,3 +4,6 @@ version = "0.1.0"
 description = "Advent of Code 2026 solutions in Python"
 readme = "README.md"
 requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.5.5",
+]
