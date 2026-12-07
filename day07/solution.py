@@ -20,70 +20,48 @@ def parse_instruction(splitted_line):
         return ('between', a, b)
 
 
-
-def part1(data: list[str]) -> list[str]:
-    coords_map = {}
+def parse_rules(data: list[str]):
     rules = {}
     for rule in data:
         splitted_line = rule.split()
         point = splitted_line[0]
         rules[point] = parse_instruction(splitted_line)
-
-    def solve(point):
-        if point in coords_map:
-            return coords_map[point]
-
-        if 'at' in rules[point]:
-            coords_map[point] = (rules[point][1], rules[point][2])
-            return coords_map[point]
-        if 'from' in rules[point]:
-            px, py = solve(rules[point][1])
-            dx, dy = rules[point][2], rules[point][3]
-            coords_map[point] = (px + dx, py + dy)
-            return coords_map[point]
-        if 'between' in rules[point]:
-            px, py = solve(rules[point][1])
-            px2, py2 = solve(rules[point][2])
-
-            coords_map[point] = ((px + px2)//2, (py + py2)//2)
-
-            return coords_map[point]
+    return rules
 
 
-    return solve("SHOVEL")
+def solve(point, rules, coords_map):
+    if point in coords_map:
+        return coords_map[point]
+
+    instruction = rules[point]
+    if instruction[0] == 'at':
+        coords_map[point] = (instruction[1], instruction[2])
+    elif instruction[0] == 'from':
+        px, py = solve(instruction[1], rules, coords_map)
+        dx, dy = instruction[2], instruction[3]
+        coords_map[point] = (px + dx, py + dy)
+    elif instruction[0] == 'between':
+        px, py = solve(instruction[1], rules, coords_map)
+        px2, py2 = solve(instruction[2], rules, coords_map)
+        coords_map[point] = ((px + px2) // 2, (py + py2) // 2)
+
+    return coords_map[point]
+
+
+def part1(data: list[str]) -> list[str]:
+    coords_map = {}
+    rules = parse_rules(data)
+
+    return solve("SHOVEL", rules, coords_map)
 
 
 def part2(data: list[str]) -> list[str]:
     coords_map = {}
-    rules = {}
-    for rule in data:
-        splitted_line = rule.split()
-        point = splitted_line[0]
-        rules[point] = parse_instruction(splitted_line)
-    
-    def solve(point):
-
-        if point in coords_map:
-            return coords_map[point]
-        if 'at' in rules[point]:
-            coords_map[point] = (rules[point][1], rules[point][2])
-            return coords_map[point]
-        if 'from' in rules[point]:
-            px, py = solve(rules[point][1])
-            dx, dy = rules[point][2], rules[point][3]
-            coords_map[point] = (px + dx, py + dy)
-            return coords_map[point]
-        if 'between' in rules[point]:
-            px, py = solve(rules[point][1])
-            px2, py2 = solve(rules[point][2])
-
-            coords_map[point] = ((px + px2)//2, (py + py2)//2)
-
-            return coords_map[point]
+    rules = parse_rules(data)
 
     for point in rules:
         try:
-            solve(point)
+            solve(point, rules, coords_map)
         except:
             continue
 
