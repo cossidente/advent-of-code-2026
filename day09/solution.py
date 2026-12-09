@@ -77,7 +77,6 @@ def possible_traces(i, j, matrix):
     return candidates
 
 
-
 def part1(matrix: list[list[str]]) -> list[list[str]]:
     changed = True
     n, m = len(matrix), len(matrix[0])
@@ -101,9 +100,59 @@ def part1(matrix: list[list[str]]) -> list[list[str]]:
     print(res)        
     return res
 
+def is_compatible(trace_a: str, trace_b: str, dx: int, dy: int) -> bool:
+    connects_a = (dx, dy) in TRACES[trace_a]
+    connects_b = opposite(dx, dy) in TRACES[trace_b]
+    return connects_a == connects_b
 
-def part2(data: list[list[str]]) -> list[list[str]]:
-    return data
+def part2(matrix: list[list[str]]) -> list[list[str]]:
+    n, m = len(matrix), len(matrix[0])
+    options = {
+        (i, j): possible_traces(i, j, matrix)
+        for i in range(n)
+        for j in range(m)
+        if matrix[i][j] == "."
+    }
+    changed = True
+    while changed:
+        changed = False
+        for i in range(n):
+            for j in range(m):
+                if matrix[i][j] != ".":
+                    continue
+
+                candidates = options[(i, j)]
+                if len(candidates) == 1:
+                    matrix[i][j] = candidates[0]
+                    changed = True
+                elif len(candidates) > 1:
+                    filtered = []
+                    for a in candidates:
+                        
+                        for dx, dy in DIRS:
+                            neighbor_candidates = options.get((i + dx, j + dy))
+                            if neighbor_candidates is None:
+                                continue
+                            if not any(is_compatible(a, b, dx, dy) for b in neighbor_candidates):
+                                break
+                        else:
+                            filtered.append(a)
+
+                    if len(filtered) < len(candidates):
+                        changed = True
+                        options[(i, j)] = filtered
+
+                
+    res = 0
+    for i in range(n):
+        for j in range(m):
+            if matrix[i][j] in MICROSECONDS:
+                res += MICROSECONDS[matrix[i][j]] * position_factor(i, j)
+    for row in matrix:
+        print("".join(row))
+    print(res)        
+    return res
+    
 
 
 def main() -> None:
