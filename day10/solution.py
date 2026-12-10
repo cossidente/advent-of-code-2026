@@ -16,7 +16,8 @@ def parse(path: Path) -> list[list[list[str]]]:
         regions.append(region)
     return regions
 
-DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+MOVES = {"D": (1, 0), "U": (-1, 0), "R": (0, 1), "L": (0, -1)}
+DIRS = list(MOVES.values())
 
 def find_robots(region: list[list[str]]):
     robots = []
@@ -65,7 +66,53 @@ def bfs(region, start):
     return dist
 
 
-def part1(data: list[list[list[str]]]) -> list[int]:
+def find_shared_moves(region, shelters, robots):
+    shelters = set(shelters)
+
+    start = tuple(robots)
+
+    queue = deque([(start, 0)])
+    visited = {start}
+
+    rows = len(region)
+    cols = len(region[0])
+
+    while queue:
+        state, dist = queue.popleft()
+        if all(pos in shelters for pos in state):
+            return dist
+
+        for dx, dy in MOVES.values():
+            next_positions = []
+
+            for x, y in state:
+                nx, ny = x + dx, y + dy
+
+                if (
+                    0 <= nx < rows
+                    and 0 <= ny < cols
+                    and region[nx][ny] != "#"
+                ):
+                    next_positions.append((nx, ny))
+                else:
+                    next_positions.append((x, y))
+
+            next_state = tuple(next_positions)
+
+            if next_state == state:
+                continue
+
+            if len(set(next_state)) != len(next_state):
+                continue
+
+            if next_state not in visited:
+                visited.add(next_state)
+                queue.append((next_state, dist + 1))
+
+    return None
+
+
+def part1(data: list[list[list[str]]]) -> int:
     totals = []
     for region in data:
         matrix_robot_shelter = []
@@ -91,8 +138,16 @@ def part1(data: list[list[list[str]]]) -> list[int]:
     return ans
 
 
-def part2(data: list[list[list[str]]]) -> list[list[list[str]]]:
-    return data
+def part2(
+    data: list[list[list[str]]],
+) -> int:
+    ans = 1
+    for region in data:
+        robots = find_robots(region)
+        shelters = find_shelters(region)
+        print(ans)
+        ans *= find_shared_moves(region, shelters, robots)
+    return ans
 
 
 def main() -> None:
