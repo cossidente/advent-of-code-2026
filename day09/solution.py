@@ -77,7 +77,7 @@ def possible_traces(i, j, matrix):
     return candidates
 
 
-def part1(matrix: list[list[str]]) -> list[list[str]]:
+def fill_obvious_positions(matrix: list[list[str]]) -> None:
     changed = True
     n, m = len(matrix), len(matrix[0])
     while changed:
@@ -92,6 +92,11 @@ def part1(matrix: list[list[str]]) -> list[list[str]]:
                 if len(candidates) == 1:
                     matrix[i][j] = candidates[0]
                     changed = True
+
+
+def part1(matrix: list[list[str]]) -> int:
+    fill_obvious_positions(matrix)
+    n, m = len(matrix), len(matrix[0])
     res = 0
     for i in range(n):
         for j in range(m):
@@ -105,52 +110,162 @@ def is_compatible(trace_a: str, trace_b: str, dx: int, dy: int) -> bool:
     connects_b = opposite(dx, dy) in TRACES[trace_b]
     return connects_a == connects_b
 
-def part2(matrix: list[list[str]]) -> list[list[str]]:
-    n, m = len(matrix), len(matrix[0])
-    options = {
-        (i, j): possible_traces(i, j, matrix)
-        for i in range(n)
-        for j in range(m)
-        if matrix[i][j] == "."
-    }
-    changed = True
-    while changed:
+def propagate(
+    matrix: list[list[str]],
+    domains: dict[tuple[int, int], set[str]],
+) -> bool:
+    while True:
         changed = False
-        for i in range(n):
-            for j in range(m):
-                if matrix[i][j] != ".":
-                    continue
+        for (i, j), candidates in list(domains.items()):
+            valid = set(possible_traces(i, j, matrix))
+            for dx, dy in DIRS:
+                neighbor = (i + dx, j + dy)
+                if neighbor in domains:
+                    valid = {
+                        trace
+                        for trace in valid
+                        if any(
+                            is_compatible(trace, other, dx, dy)
+                            for other in domains[neighbor]
+                        )
+                    }
 
-                candidates = options[(i, j)]
-                if len(candidates) == 1:
-                    matrix[i][j] = candidates[0]
-                    changed = True
-                elif len(candidates) > 1:
-                    filtered = []
-                    for a in candidates:
-                        
-                        for dx, dy in DIRS:
-                            neighbor_candidates = options.get((i + dx, j + dy))
-                            if neighbor_candidates is None:
-                                continue
-                            if not any(is_compatible(a, b, dx, dy) for b in neighbor_candidates):
-                                break
-                        else:
-                            filtered.append(a)
+            if not valid:
+                return False
+            if valid != candidates:
+                domains[(i, j)] = valid
+                changed = True
+            if len(valid) == 1:
+                matrix[i][j] = next(iter(valid))
+                del domains[(i, j)]
+                changed = True
 
-                    if len(filtered) < len(candidates):
-                        changed = True
-                        options[(i, j)] = filtered
+        if not changed:
+            return True
 
-                
+
+def is_single_circuit(matrix: list[list[str]]) -> bool:
+    pipes = {
+        (i, j)
+        for i, row in enumerate(matrix)
+        for j, cell in enumerate(row)
+        if cell in TRACES
+    }
+    if not pipes:
+        return False
+
+    for i, j in pipes:
+        for dx, dy in TRACES[matrix[i][j]]:
+            ni, nj = i + dx, j + dy
+            if (ni, nj) not in pipes:
+                return False
+            if opposite(dx, dy) not in TRACES[matrix[ni][nj]]:
+                return False
+
+    start = next(iter(pipes))
+    visited = {start}
+    stack = [start]
+    while stack:
+        i, j = stack.pop()
+        for dx, dy in TRACES[matrix[i][j]]:
+            neighbor = (i + dx, j + dy)
+            if neighbor not in visited:
+                visited.add(neighbor)
+                stack.append(neighbor)
+
+    return visited == pipes
+
+
+def has_closed_circuit(
+    matrix: list[list[str]],
+    domains: dict[tuple[int, int], set[str]],
+) -> bool:
+    if not domains:
+        return False
+
+    pipes = {
+        (i, j)
+        for i, row in enumerate(matrix)
+        for j, cell in enumerate(row)
+        if cell in TRACES
+    }
+    visited = set()
+
+    for start in pipes:
+        if start in visited:
+            continue
+
+        component = {start}
+        stack = [start]
+        visited.add(start)
+        closed = True
+        while stack:
+            i, j = stack.pop()
+            for dx, dy in TRACES[matrix[i][j]]:
+                neighbor = (i + dx, j + dy)
+                if neighbor in domains:
+                    closed = False
+                elif (
+                    neighbor in pipes
+                    and opposite(dx, dy) in TRACES[matrix[neighbor[0]][neighbor[1]]]
+                ):
+                    if neighbor not in visited:
+                        visited.add(neighbor)
+                        component.add(neighbor)
+                        stack.append(neighbor)
+                else:
+                    closed = False
+
+        if closed:
+            return True
+
+    return False
+
+
+def solve(
+    matrix: list[list[str]],
+    domains: dict[tuple[int, int], set[str]],
+) -> list[list[str]] | None:
+    if not propagate(matrix, domains):
+        return None
+    if has_closed_circuit(matrix, domains):
+        return None
+    if not domains:
+        return matrix if is_single_circuit(matrix) else None
+
+    position, candidates = min(domains.items(), key=lambda item: len(item[1]))
+    i, j = position
+    for candidate in sorted(candidates):
+        next_matrix = [row.copy() for row in matrix]
+        next_domains = {pos: options.copy() for pos, options in domains.items()}
+        next_matrix[i][j] = candidate
+        del next_domains[position]
+        solution = solve(next_matrix, next_domains)
+        if solution is not None:
+            return solution
+    return None
+
+def part2(matrix: list[list[str]]) -> int:
+    fill_obvious_positions(matrix)
+    n, m = len(matrix), len(matrix[0])
+    domains = {}
+    for i in range(n):
+        for j in range(m):
+            if matrix[i][j] == ".":
+                domains[(i, j)] = set(possible_traces(i, j, matrix))
+    
+    solution = solve(matrix, domains)
+    if solution is None:
+        raise ValueError("No valid pipe arrangement found")
+    matrix = solution
+
+
     res = 0
     for i in range(n):
         for j in range(m):
             if matrix[i][j] in MICROSECONDS:
                 res += MICROSECONDS[matrix[i][j]] * position_factor(i, j)
-    for row in matrix:
-        print("".join(row))
-    print(res)        
+    print(res) 
     return res
     
 
