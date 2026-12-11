@@ -43,6 +43,33 @@ class Instruction:
             return acc + self.value
         return self.value - acc
 
+    def preimage(self, output_acc: int) -> set[int]:
+        if self.operation == "add":
+            pre_acc = output_acc - self.value
+        else:
+            pre_acc = self.value - output_acc
+        
+        if self.condition is None:
+            return {pre_acc}
+
+        operator, threshold = self.condition
+        candidates = set()
+        executes = (
+            pre_acc < threshold if operator == "<"
+            else pre_acc > threshold
+        )
+        if executes:
+            candidates.add(pre_acc)
+
+        skips = (
+            output_acc >= threshold if operator == "<"
+            else output_acc <= threshold
+        )
+        
+        if skips:
+            candidates.add(output_acc)
+
+        return candidates
 
 def parse(path: Path) -> list[Instruction]:
     return [
@@ -60,8 +87,14 @@ def part1(data: list[Instruction]) -> int:
 
 
 def part2(data: list[Instruction]) -> list[Instruction]:
-    return data
-
+    candidates = {2026}
+    for instruction in reversed(data):
+        previous = set()
+        for candidate in candidates:
+            previous.update(instruction.preimage(candidate))
+        candidates = previous
+    print(len(candidates))
+    return len(candidates)
 
 def main() -> None:
     parser = argparse.ArgumentParser()
