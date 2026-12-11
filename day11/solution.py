@@ -4,6 +4,28 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+INF = float("inf")
+
+def intersect(
+    a, b
+):
+    low = max(a[0], b[0])
+    hi = min(a[1], b[1])
+    return (low, hi) if low <= hi else None
+
+
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+    intervals.sort()
+    merged = [intervals[0]]
+    for low, hi in intervals[1:]:
+        prev_lo, prev_hi = merged[-1]
+        if low <= prev_hi + 1:
+            merged[-1] = (prev_lo, max(prev_hi, hi))
+        else:
+            merged.append((low, hi))
+    return merged
 
 @dataclass(frozen=True)
 class Instruction:
@@ -71,6 +93,31 @@ class Instruction:
 
         return candidates
 
+    def preimage_intervals(self, low, hi) -> set[int]:
+        if self.operation == "add":
+            pre_int = (low - self.value, hi - self.value)
+        else:
+            pre_int = (self.value - hi, self.value - low)
+        
+        if self.condition is None:
+            return [pre_int]
+
+        operator, threshold = self.condition
+        out = []
+
+        if operator == "<":
+            exec_seg = intersect(pre_int, (-INF, threshold - 1))
+            skip_seg = intersect((low, hi), (threshold, INF))
+        else:
+            exec_seg = intersect(pre_int, (threshold + 1, INF))
+            skip_seg = intersect((low, hi), (-INF, threshold))
+
+        if exec_seg is not None:
+            out.append(exec_seg)
+        if skip_seg is not None:
+            out.append(skip_seg)
+        return out
+
 def parse(path: Path) -> list[Instruction]:
     return [
         Instruction.parse(line)
@@ -87,14 +134,15 @@ def part1(data: list[Instruction]) -> int:
 
 
 def part2(data: list[Instruction]) -> list[Instruction]:
-    candidates = {2026}
+    intervals = [(2026, 2026)] # (target) 
     for instruction in reversed(data):
-        previous = set()
-        for candidate in candidates:
-            previous.update(instruction.preimage(candidate))
-        candidates = previous
-    print(len(candidates))
-    return len(candidates)
+        previous = []
+        for low, hi in intervals:
+            previous.extend(instruction.preimage_intervals(low, hi))
+        intervals = merge_intervals(previous)
+    total = sum(hi - low + 1 for low, hi in intervals)
+    print(total)
+    return total
 
 def main() -> None:
     parser = argparse.ArgumentParser()
